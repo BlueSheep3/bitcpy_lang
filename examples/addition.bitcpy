@@ -1,7 +1,7 @@
 #!/usr/bin/env bitcpy
 
-[ PC and filler values for syscall stuff ]
-[ .00000000 ] 00800000 aaaaaaaa 00000000 aaaaaaaa aaaaaaaa aaaaaaaa aaaaaaaa aaaaaaaa
+[ PC and filler values for syscall stuff. set pointer to 00800000 for single execution and to 06f00000 for function usage ]
+[ .00000000 ] 06f00000 aaaaaaaa 00000000 aaaaaaaa aaaaaaaa aaaaaaaa aaaaaaaa aaaaaaaa
 
 [ constants ]
 [ .00100000 ] 00000000
@@ -10,7 +10,9 @@
 
 [ .06100000 ] c3000000 [ exit syscall number ]
 [ .08100000 ] 00200000 [ dumpmem syscall number ]
-[ .0a100000 ] aaaaaaaa aaaaaaaa aaaaaaaa
+[ .0a100000 ] 02010000 [ send and restart loop adress ]
+[ .0c100000 ] 0a700000 [ start function execution ]
+[ .0e100000 ] 06f00000 [ redo function loop ]
 
 [ arrays that are used to simulate a for(0..20) |i| { ... } loop ]
 [ there's also a way to do this without shifting over the entire array, ]
@@ -20,8 +22,9 @@
 [ .00400000 ] ffffffff 00000000
 [ .04400000 ] ffffffff 00000000
 
-[ .08400000 ] aaaaaaaa aaaaaaaa aaaaaaaa aaaaaaaa
-[ .00500000 ] aaaaaaaa aaaaaaaa aaaaaaaa aaaaaaaa aaaaaaaa aaaaaaaa aaaaaaaa aaaaaaaa
+[ .08400000 ] 00000000 00000000 04700000 04000000 [ read call ]
+[ .00500000 ] 10000000 10000000 04700000 02000000 [ write call ]
+[ .08500000 ] aaaaaaaa aaaaaaaa aaaaaaaa aaaaaaaa
 [ .00600000 ] aaaaaaaa aaaaaaaa aaaaaaaa aaaaaaaa aaaaaaaa aaaaaaaa aaaaaaaa aaaaaaaa
 
 
@@ -63,3 +66,9 @@
 
 [ .0ae00000 ] 08100000 02000000 02000000 [ dump memory to stderr ]
 [ .00f00000 ] 06100000 02000000 02000000 [ exit ]
+
+[ .06f00000 ] 0a100000 02700000 02000000 [ overwrite return adress to go to "executes write" ]
+[ .0cf00000 ] 08400000 02000000 08000000 [ executes read ]
+[ .02010000 ] 0c100000 00000000 02000000 [ start function execution ]
+[ .08010000 ] 00500000 02000000 08000000 [ executes write ]
+[ .0e010000 ] 0e100000 00000000 02000000 [ restart loop ]
