@@ -3,22 +3,22 @@ const Io = std.Io;
 const Alloc = std.mem.Allocator;
 const ArrayList = std.ArrayList;
 
-const bitcpy_lang = @import("bitcpy_lang");
+const bitcpy = @import("bitcpy");
 
 pub fn main(init: std.process.Init) !void {
     const args = try init.minimal.args.toSlice(init.arena.allocator());
     const parsed = try parseArgs(init.io, args);
     switch (parsed) {
         .help => try printHelp(init.io),
-        .version => try print(init.io, .stdout(), "bitcpy 0.0.0\n", .{}),
+        .version => try printVersion(init.io),
         .run => |r| {
             var bytes = b: {
                 const code = try readFile(init.gpa, init.io, r.filename);
                 defer init.gpa.free(code);
-                break :b try bitcpy_lang.parseCode(init.gpa, code);
+                break :b try bitcpy.parseCode(init.gpa, code);
             };
             defer bytes.deinit(init.gpa);
-            try bitcpy_lang.runProgram(init.gpa, init.io, &bytes, r.opts);
+            try bitcpy.runProgram(init.gpa, init.io, &bytes, r.opts);
         },
     }
 }
@@ -38,12 +38,12 @@ const ParseArgsResult = union(enum) {
     run: struct {
         filename: []const u8,
         extraargs: []const []const u8,
-        opts: bitcpy_lang.RunOptions,
+        opts: bitcpy.RunOptions,
     },
 };
 
 fn parseArgs(io: Io, args: []const []const u8) !ParseArgsResult {
-    var opts: bitcpy_lang.RunOptions = .{};
+    var opts: bitcpy.RunOptions = .{};
 
     var i: usize = 1; // skip the path of the interpreter
     while (i < args.len) : (i += 1) {
@@ -99,7 +99,6 @@ fn printHelp(io: Io) !void {
         \\This will run the file called [filename] and pass [extraoptions] to it.
         \\
         \\Options:
-        \\
         \\  -h, --help       print out this help message and exit
         \\  -v, --version    print out version information and exit
         \\  -xc, --tracecmd  print each command before executing it
@@ -108,6 +107,13 @@ fn printHelp(io: Io) !void {
         \\  --               force the argument after this to be interpreted as the filename
         \\
     , .{});
+}
+
+fn printVersion(io: Io) !void {
+    const meta = @import("metadata");
+    try print(io, .stdout(), "bitcpy {f}\n", .{meta.version});
+    if (meta.git_commit_hash) |hash|
+        try print(io, .stdout(), "on commit {s}\n", .{hash});
 }
 
 fn print(io: Io, file: Io.File, comptime fmt: []const u8, args: anytype) !void {

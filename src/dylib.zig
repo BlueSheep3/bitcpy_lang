@@ -1,5 +1,5 @@
 const std = @import("std");
-const bitcpy_lang = @import("bitcpy_lang");
+const bitcpy = @import("bitcpy");
 
 pub const ExternSliceU8 = extern struct {
     ptr: ?[*]u8,
@@ -13,7 +13,7 @@ pub export fn parseCode(code_ptr: [*]const u8, code_len: usize) ExternSliceU8 {
     const null_slice: ExternSliceU8 = .{ .ptr = null, .len = 0 };
     const gpa = std.heap.c_allocator;
 
-    var bytes = bitcpy_lang.parseCode(gpa, code) catch return null_slice;
+    var bytes = bitcpy.parseCode(gpa, code) catch return null_slice;
     bytes.shrinkToLen(gpa) catch {
         bytes.deinit(gpa);
         return null_slice;
@@ -41,10 +41,10 @@ pub export fn runProgram(bytes_ptr: [*]const u8, bytes_len: usize, opts: RunOpti
     var bytes: std.ArrayList(u8) = .fromOwnedSlice(owned);
     defer bytes.deinit(gpa);
 
-    const run_opts: bitcpy_lang.RunOptions = .{
+    const run_opts: bitcpy.RunOptions = .{
         .trace_command = opts.trace_command,
         .trace_memory = opts.trace_memory,
         .trace_syscall = opts.trace_syscall,
     };
-    bitcpy_lang.runProgram(gpa, io.io(), &bytes, run_opts) catch return;
+    bitcpy.runProgram(gpa, io.io(), &bytes, run_opts) catch return;
 }
