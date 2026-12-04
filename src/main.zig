@@ -5,9 +5,9 @@ const ArrayList = std.ArrayList;
 
 const bitcpy = @import("bitcpy");
 
-pub fn main(init: std.process.Init) !void {
+pub fn main(init: std.process.Init) !u8 {
     const args = try init.minimal.args.toSlice(init.arena.allocator());
-    const parsed = try parseArgs(init.io, args);
+    const parsed = parseArgs(args) orelse return 2;
     switch (parsed) {
         .help => try printHelp(init.io),
         .version => try printVersion(init.io),
@@ -21,15 +21,16 @@ pub fn main(init: std.process.Init) !void {
             try bitcpy.runProgram(init.gpa, init.io, &bytes, r.opts);
         },
     }
+    return 0;
 }
 
 fn readFile(gpa: Alloc, io: Io, filename: []const u8) ![]u8 {
     const file = try Io.Dir.cwd().openFile(io, filename, .{ .allow_directory = false });
     defer file.close(io);
-    var buffer: [4096]u8 = undefined;
-    var reader = file.reader(io, &buffer);
     const stat = try file.stat(io);
-    return reader.interface.readAlloc(gpa, @intCast(stat.size));
+    var buffer = try gpa.alloc(u8, @intCast(stat.size));
+    const count = try file.readPositionalAll(io, buffer, 0);
+    return buffer[0..count];
 }
 
 const ParseArgsResult = union(enum) {
@@ -42,7 +43,7 @@ const ParseArgsResult = union(enum) {
     },
 };
 
-fn parseArgs(io: Io, args: []const []const u8) !ParseArgsResult {
+fn parseArgs(args: []const []const u8) ?ParseArgsResult {
     var opts: bitcpy.RunOptions = .{};
 
     var i: usize = 1; // skip the path of the interpreter
@@ -68,13 +69,13 @@ fn parseArgs(io: Io, args: []const []const u8) !ParseArgsResult {
         } else if (isArg(arg, "-xs", "--tracesys")) {
             opts.trace_syscall = true;
         } else {
-            try print(io, .stderr(), "unknown argument: {s}\n", .{arg});
-            return error.UnknownArgument;
+            std.log.err("unknown argument: {s}", .{arg});
+            return null;
         }
     }
     if (i == args.len) {
-        try print(io, .stderr(), "no filename specified\n", .{});
-        return error.MissingFilename;
+        std.log.err("no filename specified", .{});
+        return null;
     }
 
     return .{ .run = .{
@@ -91,7 +92,7 @@ fn isArg(given: []const u8, comptime expected_short: ?[]const u8, comptime expec
 }
 
 fn printHelp(io: Io) !void {
-    try print(io, .stdout(),
+    const text =
         \\Interpreter for the bitcpy programming language.
         \\
         \\Usage: bitcpy [options] [filename] [extraoptions]
@@ -106,20 +107,16 @@ fn printHelp(io: Io) !void {
         \\  -xs, --tracesys  print each syscall before doing it
         \\  --               force the argument after this to be interpreted as the filename
         \\
-    , .{});
+    ;
+    try Io.File.stdout().writeStreamingAll(io, text);
 }
 
 fn printVersion(io: Io) !void {
     const meta = @import("metadata");
-    try print(io, .stdout(), "bitcpy {f}\n", .{meta.version});
+    var buffer: [256]u8 = undefined;
+    var writer = Io.File.stdout().writer(io, &buffer);
+    writer.interface.print("bitcpy {f}\n", .{meta.version}) catch return writer.err.?;
     if (meta.git_commit_hash) |hash|
-        try print(io, .stdout(), "on commit {s}\n", .{hash});
-}
-
-fn print(io: Io, file: Io.File, comptime fmt: []const u8, args: anytype) !void {
-    var buffer: [1024]u8 = undefined;
-    var file_writer: Io.File.Writer = .init(file, io, &buffer);
-    const writer = &file_writer.interface;
-    try writer.print(fmt, args);
+        writer.interface.print("on commit {s}\n", .{hash}) catch return writer.err.?;
     try writer.flush();
 }
