@@ -56,6 +56,8 @@ pub const RunOptions = struct {
     trace_command: bool = false,
     trace_memory: bool = false,
     trace_syscall: bool = false,
+    disable_dangerous_syscalls: bool = false,
+    disable_all_syscalls: bool = false,
 };
 
 pub const RunError = error{

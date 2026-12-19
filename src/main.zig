@@ -68,6 +68,10 @@ fn parseArgs(args: []const []const u8) ?ParseArgsResult {
             opts.trace_memory = true;
         } else if (isArg(arg, "-xs", "--tracesys")) {
             opts.trace_syscall = true;
+        } else if (isArg(arg, "-s", "--seccomp")) {
+            opts.disable_dangerous_syscalls = true;
+        } else if (isArg(arg, "-S", "--seccomp-strict")) {
+            opts.disable_all_syscalls = true;
         } else {
             std.log.err("unknown argument: {s}", .{arg});
             return null;

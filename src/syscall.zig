@@ -225,9 +225,9 @@ pub const Context = struct {
     pub fn addFile(ctx: *Context, gpa: Alloc, file: Io.File) Alloc.Error!u32 {
         switch (builtin.target.os.tag) {
             .windows => {
-                ctx.os.max_fd += 1;
                 try ctx.os.fd_assoc.put(gpa, ctx.os.max_fd, file);
-                return ctx.os.max_fd;
+                ctx.os.max_fd += 1;
+                return ctx.os.max_fd - 1;
             },
             else => return @intCast(file.handle),
         }
@@ -279,6 +279,8 @@ pub fn doSyscallAtArg1(gpa: Alloc, io: Io, ctx: *Context, bytes: *ArrayList(u8))
         std.log.err("unknown syscall number {s}", .{int});
         std.process.exit(3);
     };
+    if (ctx.opts.disable_all_syscalls and syscall_number != .exit) return;
+    if (ctx.opts.disable_dangerous_syscalls and !isSafeSyscall(syscall_number, bytes)) return;
 
     if (ctx.opts.trace_syscall)
         traceSyscall(io, bytes, syscall_number) catch {};
@@ -339,6 +341,22 @@ fn getAlignedSlice(gpa: Alloc, bytes: *ArrayList(u8), buf: u32, len: u32) Alloc.
         return null;
     try root.ensureLen(gpa, bytes, buf + len);
     return bytes.items[buf / 8 ..][0 .. len / 8];
+}
+
+fn isSafeSyscall(syscall_number: SyscallNumber, bytes: *ArrayList(u8)) bool {
+    const fd = readSyscallArg(bytes, 2);
+    return switch (syscall_number) {
+        .read => true,
+        .write => fd <= 2, // just writing to stdin, stdout or stderr
+        .open => true,
+        .close => true,
+        .sleep => true,
+        .spawn => false,
+        .exit => true,
+        .time => true,
+        .random => true,
+        .dumpmem => true,
+    };
 }
 
 // #######################################################################################
