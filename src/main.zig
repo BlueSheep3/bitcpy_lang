@@ -117,10 +117,24 @@ fn printHelp(io: Io) !void {
 
 fn printVersion(io: Io) !void {
     const meta = @import("metadata");
-    var buffer: [256]u8 = undefined;
-    var writer = Io.File.stdout().writer(io, &buffer);
-    writer.interface.print("bitcpy {f}\n", .{meta.version}) catch return writer.err.?;
-    if (meta.git_commit_hash) |hash|
-        writer.interface.print("on commit {s}\n", .{hash}) catch return writer.err.?;
-    try writer.flush();
+    const builtin = @import("builtin");
+
+    const text = std.fmt.comptimePrint(
+        \\bitcpy {f}
+        \\target: {t}-{t}-{t}
+        \\mode: {t}
+        \\on commit: {s}
+        \\
+    ,
+        .{
+            meta.version,
+            builtin.target.cpu.arch,
+            builtin.target.os.tag,
+            builtin.target.abi,
+            builtin.mode,
+            meta.git_commit_hash orelse "???",
+        },
+    );
+
+    try Io.File.stdout().writeStreamingAll(io, text);
 }
