@@ -52,12 +52,13 @@ fn push4Bits(gpa: Alloc, bits: u4, bytes: *ArrayList(u8), is_misaligned: *bool) 
     }
 }
 
-pub const RunOptions = struct {
+pub const RunOptions = packed struct(u32) {
     trace_command: bool = false,
     trace_memory: bool = false,
     trace_syscall: bool = false,
     disable_dangerous_syscalls: bool = false,
     disable_all_syscalls: bool = false,
+    _: u27 = 0,
 };
 
 pub const RunError = error{

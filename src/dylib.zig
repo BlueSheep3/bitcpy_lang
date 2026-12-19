@@ -25,15 +25,8 @@ pub export fn parseCode(code_ptr: [*]const u8, code_len: usize) ExternSliceU8 {
     };
 }
 
-pub const RunOptions = packed struct(u8) {
-    trace_command: bool = false,
-    trace_memory: bool = false,
-    trace_syscall: bool = false,
-    _: u5 = 0,
-};
-
 /// This function only returns if an error occured.
-pub export fn runProgram(bytes_ptr: [*]const u8, bytes_len: usize, opts: RunOptions) void {
+pub export fn runProgram(bytes_ptr: [*]const u8, bytes_len: usize, opts: bitcpy.RunOptions) void {
     const gpa = std.heap.c_allocator;
     var io = std.Io.Threaded.init(gpa, .{});
 

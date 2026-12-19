@@ -279,13 +279,15 @@ pub fn doSyscallAtArg1(gpa: Alloc, io: Io, ctx: *Context, bytes: *ArrayList(u8))
         std.log.err("unknown syscall number {s}", .{int});
         std.process.exit(3);
     };
-    if (ctx.opts.disable_all_syscalls and syscall_number != .exit) return;
-    if (ctx.opts.disable_dangerous_syscalls and !isSafeSyscall(syscall_number, bytes)) return;
 
     if (ctx.opts.trace_syscall)
         traceSyscall(io, bytes, syscall_number) catch {};
 
-    const return_value = switch (syscall_number) {
+    const return_value: SyscallReturn = if (ctx.opts.disable_all_syscalls and syscall_number != .exit)
+        .{ .err = .disabled }
+    else if (ctx.opts.disable_dangerous_syscalls and !isSafeSyscall(syscall_number, bytes))
+        .{ .err = .disabled }
+    else switch (syscall_number) {
         .read => try doSyscallRead(gpa, io, ctx.*, bytes),
         .write => try doSyscallWrite(gpa, io, ctx.*, bytes),
         .open => try doSyscallOpen(gpa, io, ctx, bytes),
