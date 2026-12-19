@@ -68,9 +68,9 @@ fn parseArgs(args: []const []const u8) ?ParseArgsResult {
             opts.trace_memory = true;
         } else if (isArg(arg, "-xs", "--tracesys")) {
             opts.trace_syscall = true;
-        } else if (isArg(arg, "-s", "--seccomp")) {
+        } else if (isArg(arg, "-s", "--secure")) {
             opts.disable_dangerous_syscalls = true;
-        } else if (isArg(arg, "-S", "--seccomp-strict")) {
+        } else if (isArg(arg, "-S", "--secure-strict")) {
             opts.disable_all_syscalls = true;
         } else {
             std.log.err("unknown argument: {s}", .{arg});
@@ -104,12 +104,14 @@ fn printHelp(io: Io) !void {
         \\This will run the file called [filename] and pass [extraoptions] to it.
         \\
         \\Options:
-        \\  -h, --help       print out this help message and exit
-        \\  -v, --version    print out version information and exit
-        \\  -xc, --tracecmd  print each command before executing it
-        \\  -xm, --tracemem  dump memory to stderr before each command
-        \\  -xs, --tracesys  print each syscall before doing it
-        \\  --               force the argument after this to be interpreted as the filename
+        \\  -h, --help           print out this help message and exit
+        \\  -v, --version        print out version information and exit
+        \\  -xc, --tracecmd      print each command before executing it
+        \\  -xm, --tracemem      dump memory to stderr before each command
+        \\  -xs, --tracesys      print each syscall before doing it
+        \\  -s, --secure         disallows any syscall with the potential to modify files
+        \\  -S, --secure-strict  disallows all syscalls, except for exit
+        \\  --                   force the argument after this to be interpreted as the filename
         \\
     ;
     try Io.File.stdout().writeStreamingAll(io, text);

@@ -1,6 +1,11 @@
 #!/usr/bin/env bitcpy
 
 [ this exists instantly by using the exit syscall with an exit status of 0 ]
+[ optimised for minimal size ]
 
-06000000 c3000000 00000000
-02000000 02000000 10000000
+02000000 04000000 00000000
+c3
+
+[ more understandable version of exit_instantly ]
+[ 06000000 c3000000 00000000
+02000000 02000000 10000000 ]
