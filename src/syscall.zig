@@ -260,13 +260,8 @@ fn readSyscallArg(bytes: *const ArrayList(u8), comptime arg_index: u3) u32 {
 }
 fn writeSyscallReturn(bytes: *ArrayList(u8), ret: SyscallReturn) void {
     switch (ret) {
-        .val => |val| {
-            @memcpy(bytes.items[4..8], &@as([4]u8, @bitCast(@as(u32, val))));
-        },
-        .err => |err| {
-            const int = @as(u32, @backingInt(err)) | 0x8000_0000;
-            @memcpy(bytes.items[4..8], &@as([4]u8, @bitCast(int)));
-        },
+        .val => |val| bytes.items[4..8].* = @bitCast(@as(u32, val)),
+        .err => |err| bytes.items[4..8].* = @bitCast(@as(u32, @backingInt(err)) | 0x8000_0000),
         .none => {},
     }
 }
@@ -274,9 +269,7 @@ fn writeSyscallReturn(bytes: *ArrayList(u8), ret: SyscallReturn) void {
 pub fn doSyscallAtArg1(gpa: Alloc, io: Io, ctx: *Context, bytes: *ArrayList(u8)) Alloc.Error!void {
     const syscall_int = readSyscallArg(bytes, 1);
     const syscall_number = std.enums.fromInt(SyscallNumber, syscall_int) orelse {
-        var int: [8]u8 = undefined;
-        root.writeFlippedHexInt(&int, syscall_int);
-        std.log.err("unknown syscall number {s}", .{int});
+        std.log.err("unknown syscall number {s}", .{root.flippedHex(syscall_int)});
         std.process.exit(3);
     };
 
@@ -312,10 +305,9 @@ pub fn traceSyscall(io: Io, bytes: *const ArrayList(u8), syscall: SyscallNumber)
 
     try writer.interface.print("syscall: {t}", .{syscall});
 
-    var args: [56]u8 = undefined;
-    @memcpy(&args, "(XXXXXXXX XXXXXXXX XXXXXXXX XXXXXXXX XXXXXXXX XXXXXXXX)\n");
+    var args = "(XXXXXXXX XXXXXXXX XXXXXXXX XXXXXXXX XXXXXXXX XXXXXXXX)\n".*;
     inline for (0..6) |i|
-        root.writeFlippedHexInt(args[1 + i * 9 ..][0..8], readSyscallArg(bytes, i + 2));
+        args[1 + i * 9 ..][0..8].* = root.flippedHex(readSyscallArg(bytes, i + 2));
     try writer.interface.writeAll(&args);
 
     try writer.interface.flush();
@@ -327,11 +319,7 @@ pub fn traceSyscallReturn(io: Io, syscall: SyscallNumber, ret: SyscallReturn) Io
 
     try writer.interface.print("{t} returned: ", .{syscall});
     switch (ret) {
-        .val => |val| {
-            var number: [8]u8 = undefined;
-            root.writeFlippedHexInt(&number, val);
-            try writer.interface.print("value({s})\n", .{number});
-        },
+        .val => |val| try writer.interface.print("value({s})\n", .{root.flippedHex(val)}),
         .err => |err| try writer.interface.print("error({t})\n", .{err}),
         .none => try writer.interface.writeAll("none\n"),
     }
@@ -339,8 +327,8 @@ pub fn traceSyscallReturn(io: Io, syscall: SyscallNumber, ret: SyscallReturn) Io
 }
 
 fn getAlignedSlice(gpa: Alloc, bytes: *ArrayList(u8), buf: u32, len: u32) Alloc.Error!?[]u8 {
-    if (buf % 8 != 0 or len % 8 != 0)
-        return null;
+    if (buf % 8 != 0 or len % 8 != 0) return null;
+    if (std.math.add(u32, buf, len) == error.Overflow) return error.OutOfMemory;
     try root.ensureLen(gpa, bytes, buf + len);
     return bytes.items[buf / 8 ..][0 .. len / 8];
 }
@@ -517,7 +505,7 @@ fn doSyscallTime(gpa: Alloc, io: Io, bytes: *ArrayList(u8)) Alloc.Error!SyscallR
     const slice = try getAlignedSlice(gpa, bytes, buf, len) orelse return .{ .err = .misaligned };
 
     const time = Io.Timestamp.now(io, .real);
-    @memcpy(slice, &@as([len / 8]u8, @bitCast(time.nanoseconds)));
+    slice[0 .. len / 8].* = @bitCast(time.nanoseconds);
     return .none;
 }
 

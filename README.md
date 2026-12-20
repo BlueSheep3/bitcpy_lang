@@ -47,7 +47,7 @@ For example `89ab` will encode the bits `0001 1001 0101 1101`.
 These would be addressed from `0x0` at the very left to `0xf` at the very right.
 
 All the memory that you did not specify will be treated like an infinite array of zeros.
-However, this extra memory will only actually be allocated once you write to it.
+However, this extra memory will only actually be allocated once you write to it or read from it.
 
 You can also write comments `[ like this ]`.
 Note that nesting square brackets does not work, so in `[ a [ b ] c ]`,
