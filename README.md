@@ -101,3 +101,9 @@ The most important syscalls for a simple program are `read`, `write`, and `exit`
 With them, you can read from file descriptor `0` to read from `stdin`
 and write to file descriptor `1` to write to `stdout`.
 Then, you can exit with a status of `0` for success, or of `1` for an error.
+
+
+
+# License
+
+This project is licensed under `GPL-3.0-or-later`.
